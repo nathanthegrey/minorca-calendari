@@ -1,0 +1,23 @@
+name: Copia i calendari
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: copia
+jobs:
+  copia:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash copia.sh
+      - name: Salva
+        run: |
+          # GitHub spegne gli orari dopo 60 giorni senza movimenti: un timbro ogni 30
+          [ $(( $(date +%s) - $(git log -1 --format=%ct) )) -gt 2592000 ] && date -u +%F > timbro.txt
+          git add -A -- '*.ics' timbro.txt 2>/dev/null || git add -- '*.ics'
+          git diff --cached --quiet && exit 0
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Calendari aggiornati'
+          git push -q
